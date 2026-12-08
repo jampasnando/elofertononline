@@ -7,7 +7,7 @@ use App\Http\Controllers\CarritoController;
 //     return view('welcome');
 // });
 Route::get('/', [App\Http\Controllers\MarketController::class, 'index'])->name('market.index');
-Route::get('market', [App\Http\Controllers\MarketController::class, 'index'])->name('market.index');
+Route::get('market', [App\Http\Controllers\MarketController::class, 'index'])->name('market.home');
 Route::get('buscar', [App\Http\Controllers\MarketController::class, 'buscar'])->name('market.buscar');
 Route::get('vistaprevia', [App\Http\Controllers\MarketController::class, 'vistaprevia'])->name('market.vistaprevia');
 
