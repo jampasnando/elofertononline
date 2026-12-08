@@ -36,7 +36,7 @@ jobs:
 
             elif [ '${{ github.ref_name }}' = 'santacruz' ]; then
               TMP_DIR=/tmp/elofertononline_santacruz_deploy
-              PUBLIC_HTML=/home/jampasnandox/web/NUEVODOMINIO/public_html
+              PUBLIC_HTML=/home/jampasnandox/web/santacruz.elofertononline.com.bo/public_html
 
             else
               echo 'Rama no autorizada'
