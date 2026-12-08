@@ -1,65 +1,80 @@
-name: 🚀 Deploy Laravel src to Hestia
+name: 🚀 Deploy Laravel to Hestia
 
-# Se ejecuta cuando hay push a main
 on:
   push:
     branches:
       - main
+      - santacruz
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
 
     steps:
-      # 1️⃣ Clonar el repositorio en Actions
+      # 1. Clonar repositorio
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # 2️⃣ Cargar la clave SSH para conectarse al servidor
+      # 2. Configurar SSH
       - name: Set up SSH
         uses: webfactory/ssh-agent@v0.8.0
         with:
           ssh-private-key: ${{ secrets.SSH_KEY }}
 
-      # 3️⃣ Conectar al servidor y desplegar solo src/
-      - name: Deploy src to Hestia server
+      # 3. Desplegar según la rama
+      - name: Deploy to Hestia server
+        env:
+          BRANCH: ${{ github.ref_name }}
         run: |
           ssh -o StrictHostKeyChecking=no jampasnandox@152.67.44.214 "
-            # Rutas
-            TMP_DIR=/tmp/elofertononline_deploy
-            PUBLIC_HTML=/home/jampasnandox/web/elofertononline.com.bo/public_html
+            set -e
+
+            # Configuración según rama
+            if [ '${{ github.ref_name }}' = 'main' ]; then
+              TMP_DIR=/tmp/elofertononline_deploy
+              PUBLIC_HTML=/home/jampasnandox/web/elofertononline.com.bo/public_html
+
+            elif [ '${{ github.ref_name }}' = 'santacruz' ]; then
+              TMP_DIR=/tmp/elofertononline_santacruz_deploy
+              PUBLIC_HTML=/home/jampasnandox/web/NUEVODOMINIO/public_html
+
+            else
+              echo 'Rama no autorizada'
+              exit 1
+            fi
 
             # Limpiar carpeta temporal
             rm -rf \$TMP_DIR
 
-            # Clonar todo el repo temporalmente
-            git clone https://github.com/jampasnando/elofertononline.git \$TMP_DIR
+            # Clonar la rama correspondiente
+            git clone --branch ${{ github.ref_name }} --single-branch \
+              https://github.com/jampasnando/elofertononline.git \$TMP_DIR
 
-            # Copiar solo src/ a public_html, EXCLUYENDO .env y storage
+            # Copiar src excluyendo archivos sensibles
             rsync -av --delete \
               --exclude='.env' \
               --exclude='storage/' \
               --exclude='vendor/' \
               \$TMP_DIR/src/ \$PUBLIC_HTML/
 
-            # Entrar a public_html
+            # Entrar al directorio del sistema
             cd \$PUBLIC_HTML
 
-            # Instalar dependencias de PHP
+            # Instalar dependencias
             composer install --no-dev --optimize-autoloader
 
-            # Ejecutar migraciones si es necesario (opcional, descomenta si confías)
-            # php artisan migrate --force
-
-            # Limpiar y cachear configuración y rutas
+            # Limpiar y generar cachés
             php artisan config:clear
             php artisan config:cache
             php artisan route:cache
             php artisan view:clear
             php artisan view:cache
 
+            # Enlace de almacenamiento
             php artisan storage:link || true
-            
-            # Permisos correctos
+
+            # Permisos
             chmod -R 775 storage bootstrap/cache
+
+            echo 'Deploy completado correctamente'
           "
