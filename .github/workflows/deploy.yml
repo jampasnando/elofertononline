@@ -1,3 +1,4 @@
+
 name: 🚀 Deploy Laravel to Hestia
 
 on:
@@ -11,6 +12,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+
       # 1. Clonar repositorio
       - name: Checkout code
         uses: actions/checkout@v4
@@ -23,18 +25,18 @@ jobs:
 
       # 3. Desplegar según la rama
       - name: Deploy to Hestia server
-        env:
-          BRANCH: ${{ github.ref_name }}
         run: |
           ssh -o StrictHostKeyChecking=no jampasnandox@152.67.44.214 "
             set -e
 
-            # Configuración según rama
+            # Configurar rutas según la rama
             if [ '${{ github.ref_name }}' = 'main' ]; then
+
               TMP_DIR=/tmp/elofertononline_deploy
               PUBLIC_HTML=/home/jampasnandox/web/elofertononline.com.bo/public_html
 
             elif [ '${{ github.ref_name }}' = 'santacruz' ]; then
+
               TMP_DIR=/tmp/elofertononline_santacruz_deploy
               PUBLIC_HTML=/home/jampasnandox/web/santacruz.elofertononline.com.bo/public_html
 
@@ -43,14 +45,29 @@ jobs:
               exit 1
             fi
 
+            echo '================================'
+            echo 'Desplegando rama: ${{ github.ref_name }}'
+            echo 'Destino: '\$PUBLIC_HTML
+            echo '================================'
+
+            # Verificar directorio de destino
+            if [ ! -d \$PUBLIC_HTML ]; then
+              echo 'ERROR: No existe el directorio public_html'
+              exit 1
+            fi
+
             # Limpiar carpeta temporal
             rm -rf \$TMP_DIR
 
-            # Clonar la rama correspondiente
-            git clone --branch ${{ github.ref_name }} --single-branch \
-              https://github.com/jampasnando/elofertononline.git \$TMP_DIR
+            # Clonar únicamente la rama correspondiente
+            git clone \
+              --branch '${{ github.ref_name }}' \
+              --single-branch \
+              https://github.com/jampasnando/elofertononline.git \
+              \$TMP_DIR
 
-            # Copiar src excluyendo archivos sensibles
+            # Sincronizar únicamente src/
+            # Preservar .env, storage y vendor
             rsync -av --delete \
               --exclude='.env' \
               --exclude='storage/' \
@@ -60,21 +77,40 @@ jobs:
             # Entrar al directorio del sistema
             cd \$PUBLIC_HTML
 
-            # Instalar dependencias
+            # Crear directorios necesarios para Laravel
+            mkdir -p bootstrap/cache
+            mkdir -p storage/framework/cache/data
+            mkdir -p storage/framework/sessions
+            mkdir -p storage/framework/views
+            mkdir -p storage/logs
+
+            # Asignar permisos
+            chmod -R 775 bootstrap/cache storage
+
+            # Instalar dependencias PHP
             composer install --no-dev --optimize-autoloader
 
             # Limpiar y generar cachés
             php artisan config:clear
             php artisan config:cache
+
+            php artisan route:clear
             php artisan route:cache
+
             php artisan view:clear
             php artisan view:cache
 
-            # Enlace de almacenamiento
+            # Crear enlace de almacenamiento
             php artisan storage:link || true
 
-            # Permisos
+            # Permisos finales
             chmod -R 775 storage bootstrap/cache
 
-            echo 'Deploy completado correctamente'
+            # Limpiar carpeta temporal
+            rm -rf \$TMP_DIR
+
+            echo '================================'
+            echo 'DEPLOY COMPLETADO'
+            echo 'Rama: ${{ github.ref_name }}'
+            echo '================================'
           "
